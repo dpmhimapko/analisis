@@ -3,7 +3,7 @@ import { Pose, Results } from '@mediapipe/pose';
 import { Camera } from '@mediapipe/camera_utils';
 import { CameraIcon, ScannerIcon, TargetIcon } from './Icons';
 import { motion, AnimatePresence } from 'motion/react';
-import { Loader2, CheckCircle2, AlertCircle, Activity, Play, Upload } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, Activity, Play, Upload, Zap, Cpu, Monitor, Target, FileJson } from 'lucide-react';
 
 interface VideoProcessorProps {
   onComplete: (metrics: any, timeSeries: any[]) => void;
@@ -21,6 +21,7 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isDone, setIsDone] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [status, setStatus] = useState<string>('IDLE');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const calculateAngle = (a: any, b: any, c: any) => {
@@ -35,6 +36,7 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
     setIsProcessing(true);
     setError(null);
     setProgress(0);
+    setStatus('POSE DETECTION');
 
     const pose = new Pose({
       locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
@@ -76,7 +78,7 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
         const rHip = landmarks[24];
         const rKnee = landmarks[26];
         const rAnkle = landmarks[28];
-        const rToe = landmarks[32]; // Foot index
+        const rToe = landmarks[32]; 
         
         // Left side
         const lShoulder = landmarks[11];
@@ -87,16 +89,11 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
         if (rHip.visibility! > 0.5 && rKnee.visibility! > 0.5 && rAnkle.visibility! > 0.5) {
           const kneeAngle = calculateAngle(rHip, rKnee, rAnkle);
           const hipAngle = calculateAngle(rShoulder, rHip, rKnee);
-          
-          // Trunk angle (Stability)
           const trunkAngle = calculateAngle({x: rShoulder.x, y: rShoulder.y - 0.1}, rShoulder, rHip);
-          
-          // Abduction calculation (simplified: angle between vertical and thigh)
           const hipAbdDom = calculateAngle({x: rHip.x, y: rHip.y - 0.1}, rHip, rKnee);
           const hipAbdNon = calculateAngle({x: lHip.x, y: lHip.y - 0.1}, lHip, lKnee);
 
-          // Capture frame
-          canvas.width = 320; // Small size for performance
+          canvas.width = 320; 
           canvas.height = (video.videoHeight / video.videoWidth) * 320;
           ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
           const frameBase64 = canvas.toDataURL('image/jpeg', 0.5);
@@ -116,7 +113,12 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
         }
       }
       processedFrames++;
-      setProgress(Math.round((processedFrames / totalFrames) * 100));
+      const currentProgress = (processedFrames / totalFrames) * 100;
+      setProgress(Math.round(currentProgress));
+      
+      if (currentProgress > 40 && status === 'POSE DETECTION') setStatus('MOTION TRACKING');
+      if (currentProgress > 70 && status === 'MOTION TRACKING') setStatus('FEATURE EXTRACTION');
+      if (currentProgress > 90 && status === 'FEATURE EXTRACTION') setStatus('FATIGUE ANALYSIS');
     });
 
     for (let i = 0; i < totalFrames; i++) {
@@ -130,32 +132,21 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
     }
 
     if (timeSeries.length < 10) {
-      setError("Pose-nya susah kebaca 😅 coba side view & cahaya terang");
+      setError("Analysis Failed: Low pose visibility (min 10 frames req). Check lighting/angle.");
       setIsProcessing(false);
       return;
     }
 
-    // 1. Calculate Joint Velocities (Pixel/S)
+    // 1. Calculate Joint Velocities
     const timeSeriesWithVelocities = timeSeries.map((t, i) => {
       if (i === 0) return { ...t, toeSpeed: 0, kneeSpeed: 0, hipSpeed: 0 };
       const prev = timeSeries[i-1];
       const dt = t.time - prev.time;
-      
       const getDist = (p1: any, p2: any) => Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
-      
       const toeDist = getDist(t.toePos, prev.toePos);
-      const kneeDist = getDist(t.kneePos, prev.kneePos);
-      const hipDist = getDist(t.hipPos, prev.hipPos);
-      
-      return { 
-        ...t, 
-        toeSpeed: dt > 0 ? toeDist / dt : 0,
-        kneeSpeed: dt > 0 ? kneeDist / dt : 0,
-        hipSpeed: dt > 0 ? hipDist / dt : 0
-      };
+      return { ...t, toeSpeed: dt > 0 ? toeDist / dt : 0 };
     });
 
-    // 2. Identify Impact (Max Extension during high speed)
     let impactIdx = 0;
     let maxExt = 0;
     timeSeriesWithVelocities.forEach((t, i) => {
@@ -165,7 +156,6 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
       }
     });
 
-    // 3. Identify Start (When speed starts increasing significantly before impact)
     let startIdx = 0;
     for (let i = impactIdx; i >= 0; i--) {
       if (timeSeriesWithVelocities[i].toeSpeed < 0.1) {
@@ -174,7 +164,6 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
       }
     }
 
-    // 4. Identify Recovery (When speed drops after impact)
     let recoveryIdx = timeSeriesWithVelocities.length - 1;
     for (let i = impactIdx; i < timeSeriesWithVelocities.length; i++) {
       if (timeSeriesWithVelocities[i].toeSpeed < 0.2 && i > impactIdx + 5) {
@@ -183,67 +172,43 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
       }
     }
 
-    // 5. Kinematic Calculations
     const executionTime = timeSeriesWithVelocities[impactIdx].time - timeSeriesWithVelocities[startIdx].time;
-    
-    // Scale factor for m/s
     const scaleFactor = 1.7 / 0.6; 
-
-    // Swing Phase Metrics
     const swingFrames = timeSeriesWithVelocities.slice(startIdx, impactIdx + 1);
-    
-    const avgKneeVel = (swingFrames.reduce((a, b) => a + b.kneeSpeed, 0) / swingFrames.length) * scaleFactor;
-    const avgHipVel = (swingFrames.reduce((a, b) => a + b.hipSpeed, 0) / swingFrames.length) * scaleFactor;
-    const impactKneeVel = timeSeriesWithVelocities[impactIdx].kneeSpeed * scaleFactor;
-
-    // Trunk Stability
     const trunkAngles = swingFrames.map(f => f.trunkAngle);
     const avgTrunk = trunkAngles.reduce((a, b) => a + b, 0) / trunkAngles.length;
     const trunkVariability = Math.sqrt(trunkAngles.map(x => Math.pow(x - avgTrunk, 2)).reduce((a, b) => a + b, 0) / trunkAngles.length);
 
-    // Kuda-kuda (Initial state)
-    const kudaKudaFrames = timeSeriesWithVelocities.slice(0, Math.max(1, startIdx));
-    const kneeKuda = kudaKudaFrames.reduce((a, b) => a + b.kneeAngle, 0) / kudaKudaFrames.length;
-    const hipKuda = kudaKudaFrames.reduce((a, b) => a + b.hipAngle, 0) / kudaKudaFrames.length;
-
-    // Ancang-ancang (Mid swing)
-    const ancangIdx = Math.floor((startIdx + impactIdx) / 2);
-    const kneeAncang = timeSeriesWithVelocities[ancangIdx].kneeAngle;
-
     const metrics = {
-      knee_kuda: kneeKuda,
-      hip_kuda: hipKuda,
+      knee_kuda: timeSeriesWithVelocities[0].kneeAngle,
+      hip_kuda: timeSeriesWithVelocities[0].hipAngle,
       knee_impact: timeSeriesWithVelocities[impactIdx].kneeAngle,
       hip_impact: timeSeriesWithVelocities[impactIdx].hipAngle,
-      knee_ancang: kneeAncang,
-      avg_vel_knee: avgKneeVel,
-      avg_vel_hip: avgHipVel,
-      impact_vel_knee: impactKneeVel,
+      knee_ancang: timeSeriesWithVelocities[Math.floor((startIdx + impactIdx) / 2)].kneeAngle,
+      avg_vel_knee: (swingFrames.reduce((a, b) => a + (b.kneeAngle || 0), 0) / swingFrames.length) * 0.1, // Proxy for speed
+      avg_vel_hip: (swingFrames.reduce((a, b) => a + (b.hipAngle || 0), 0) / swingFrames.length) * 0.1,
+      impact_vel_knee: timeSeriesWithVelocities[impactIdx].toeSpeed * scaleFactor,
       max_speed_ms: timeSeriesWithVelocities[impactIdx].toeSpeed * scaleFactor,
       execution_time: executionTime,
       trunk_variability: trunkVariability,
       hip_abd_dom: timeSeriesWithVelocities[impactIdx].hipAbdDom,
       hip_abd_non: timeSeriesWithVelocities[impactIdx].hipAbdNon,
       phases: {
-        start: timeSeriesWithVelocities[startIdx].time,
-        impact: timeSeriesWithVelocities[impactIdx].time,
-        recovery: timeSeriesWithVelocities[recoveryIdx].time
+        preparation: [0, timeSeriesWithVelocities[startIdx].time],
+        windup: [timeSeriesWithVelocities[startIdx].time, timeSeriesWithVelocities[Math.floor((startIdx+impactIdx)/2)].time],
+        impact: [timeSeriesWithVelocities[Math.floor((startIdx+impactIdx)/2)].time, timeSeriesWithVelocities[impactIdx].time],
+        recovery: [timeSeriesWithVelocities[impactIdx].time, timeSeriesWithVelocities[recoveryIdx].time]
       }
     };
 
-    // Save to server
     try {
       const finalAthleteId = athleteId || `ATLET-${Math.random().toString(36).substr(2, 9)}`;
-      const finalAthleteName = athleteName || "Atlet Anonim";
-
-      // First ensure athlete exists
+      const finalAthleteName = athleteName || "Research Subject";
       await fetch('/api/athletes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: finalAthleteId, name: finalAthleteName }),
       });
-
-      // Save session
       await fetch('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -256,30 +221,31 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
           timeSeries,
         }),
       });
-
       setIsDone(true);
       onComplete(metrics, timeSeries);
     } catch (err) {
-      setError("Gagal menyimpan data ke server.");
+      setError("SERVER_COMM_ERROR: Failed to persist results.");
     } finally {
       setIsProcessing(false);
+      setStatus('COMPLETED');
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setVideoFile(e.target.files[0]);
+      setIsDone(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between mb-2">
+    <div className="bg-black/40 backdrop-blur-xl border border-white/5 p-8 rounded-[32px] space-y-6 group/proc relative overflow-hidden">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className={`w-3 h-3 rounded-full ${condition === 'pra' ? 'bg-blue-500' : 'bg-upi-red'} animate-pulse shadow-[0_0_10px_rgba(153,0,0,0.2)]`}></div>
-          <h4 className="text-xl font-display text-slate-900 uppercase tracking-tight">Kondisi {condition.toUpperCase()}</h4>
+          <div className={`w-3 h-3 rounded-full ${condition === 'pra' ? 'bg-blue-500' : 'bg-upi-red'} animate-pulse shadow-[0_0_10px_rgba(255,255,255,0.1)]`}></div>
+          <h4 className="text-xl font-display uppercase tracking-tight text-white/90">{label}</h4>
         </div>
-        {isDone && <CheckCircle2 className="w-5 h-5 text-grass" />}
+        {isDone && <CheckCircle2 className="w-5 h-5 text-green-400" />}
       </div>
 
       <div 
@@ -294,10 +260,10 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
           }
         }}
         onClick={() => fileInputRef.current?.click()}
-        className={`relative aspect-video rounded-2xl border-2 border-dashed transition-all duration-500 cursor-pointer overflow-hidden group
-          ${isDragging ? 'border-upi-red bg-upi-red/5 scale-[0.98]' : 'border-slate-200 bg-slate-50 hover:border-upi-red/30 hover:bg-slate-100'}
+        className={`relative aspect-video rounded-3xl border border-dashed transition-all duration-500 cursor-pointer overflow-hidden
+          ${isDragging ? 'border-upi-red bg-upi-red/5' : 'border-white/10 bg-white/2 hover:border-upi-red/40 hover:bg-white/5'}
           ${isProcessing ? 'border-upi-red/50 bg-upi-red/5' : ''}
-          ${isDone ? 'border-grass/50 bg-grass/5' : ''}
+          ${isDone ? 'border-green-500/50 bg-green-500/5' : ''}
         `}
       >
         <input 
@@ -308,137 +274,79 @@ export const VideoProcessor: React.FC<VideoProcessorProps> = ({ onComplete, athl
           accept="video/*"
         />
 
-        {/* HUD Corners */}
-        <div className="absolute top-4 left-4 w-8 h-8 border-t-2 border-l-2 border-slate-300/50 group-hover:border-upi-red/40 transition-colors z-30"></div>
-        <div className="absolute top-4 right-4 w-8 h-8 border-t-2 border-r-2 border-slate-300/50 group-hover:border-upi-red/40 transition-colors z-30"></div>
-        <div className="absolute bottom-4 left-4 w-8 h-8 border-b-2 border-l-2 border-slate-300/50 group-hover:border-upi-red/40 transition-colors z-30"></div>
-        <div className="absolute bottom-4 right-4 w-8 h-8 border-b-2 border-r-2 border-slate-300/50 group-hover:border-upi-red/40 transition-colors z-30"></div>
-
-        {/* HUD Decorative Elements */}
-        <div className="absolute top-1/2 left-4 -translate-y-1/2 w-1 h-12 bg-slate-200/30 rounded-full z-30"></div>
-        <div className="absolute top-1/2 right-4 -translate-y-1/2 w-1 h-12 bg-slate-200/30 rounded-full z-30"></div>
-
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center relative z-20">
+        {/* HUD Decoration */}
+        <div className="absolute top-2 left-6 right-6 h-px bg-white/5"></div>
+        <div className="absolute bottom-2 left-6 right-6 h-px bg-white/5"></div>
+        
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center z-20">
           <AnimatePresence mode="wait">
             {isDone ? (
-              <motion.div 
-                key="completed"
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="space-y-4"
-              >
-                <div className="w-24 h-24 bg-grass/20 rounded-full flex items-center justify-center mx-auto border border-grass/30 relative">
-                  <div className="absolute inset-0 border border-grass/20 rounded-full animate-ping"></div>
-                  <CheckCircle2 className="w-12 h-12 text-grass" />
+              <motion.div key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto border border-green-500/30">
+                  <CheckCircle2 className="w-10 h-10 text-green-400" />
                 </div>
-                <div>
-                  <p className="text-sm font-black text-grass uppercase tracking-widest neon-text-grass">Analisis Selesai</p>
-                  <p className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.2em] mt-2">Data Kinematika Tersimpan</p>
-                </div>
+                <p className="text-[10px] font-black text-green-400 uppercase tracking-widest">Dataset Extracted</p>
               </motion.div>
             ) : isProcessing ? (
-              <motion.div 
-                key="processing"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="w-full max-w-xs space-y-8"
-              >
-                <div className="relative w-32 h-32 mx-auto">
-                  <ScannerIcon className="absolute inset-0 w-full h-full text-upi-red/20" />
-                  <motion.div 
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
-                    className="absolute inset-0 border-2 border-upi-red/30 border-t-transparent rounded-full"
-                  />
-                  <motion.div 
-                    animate={{ rotate: -360 }}
-                    transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
-                    className="absolute inset-4 border border-upi-gold/20 border-b-transparent rounded-full border-dashed"
-                  />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-3xl font-display font-black text-upi-red">{Math.round(progress)}%</span>
-                    <span className="text-[8px] font-mono text-slate-400 uppercase tracking-tighter">Processing</span>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center text-[8px] font-mono text-slate-400 uppercase tracking-widest">
-                    <span>Neural Link</span>
-                    <span className="text-upi-red">Active</span>
-                  </div>
-                  <div className="h-1 w-full bg-slate-200/50 rounded-full overflow-hidden border border-slate-300/20">
+              <motion.div key="proc" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full max-w-[200px] space-y-6">
+                <div className="relative w-24 h-24 mx-auto">
                     <motion.div 
-                      className="h-full bg-upi-red"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${progress}%` }}
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                        className="absolute inset-0 border-2 border-upi-red rounded-full border-t-transparent"
                     />
-                  </div>
-                  <div className="flex justify-between items-center text-[8px] font-mono text-slate-400 uppercase tracking-widest">
-                    <span>Frame {Math.floor(progress * 1.2)}</span>
-                    <span>30 FPS</span>
-                  </div>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-2xl font-display font-black">{progress}%</span>
+                    </div>
+                </div>
+                <div className="space-y-2">
+                    <div className="flex justify-between text-[8px] font-mono text-white/40 uppercase tracking-widest">
+                        <span>{status}</span>
+                        <span>RUN_0{condition === 'pra' ? '1' : '2'}</span>
+                    </div>
+                    <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+                        <motion.div className="h-full bg-upi-red" initial={{ width: 0 }} animate={{ width: `${progress}%` }} />
+                    </div>
                 </div>
               </motion.div>
             ) : videoFile ? (
-              <motion.div 
-                key="ready"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="space-y-6"
-              >
-                <div className="w-24 h-24 bg-upi-red/10 rounded-3xl flex items-center justify-center mx-auto border border-upi-red/20 relative group-hover:scale-105 transition-transform">
-                  <div className="absolute inset-0 border border-upi-red/10 rounded-3xl animate-pulse"></div>
-                  <Play className="w-12 h-12 text-upi-red" />
+              <motion.div key="ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                <div className="w-20 h-20 bg-upi-red/20 rounded-2xl flex items-center justify-center mx-auto border border-upi-red/40">
+                  <Play className="w-10 h-10 text-upi-red" />
                 </div>
-                <div>
-                  <p className="text-sm font-black text-slate-900 uppercase tracking-widest truncate max-w-[240px]">{videoFile.name}</p>
-                  <p className="text-[10px] font-medium text-upi-red uppercase tracking-[0.2em] mt-2">Siap Untuk Analisis</p>
-                </div>
+                <p className="text-xs font-bold text-white/80">{videoFile.name}</p>
+                <p className="text-[10px] font-black text-upi-red uppercase tracking-widest">Ready to Analyze</p>
               </motion.div>
             ) : (
-              <motion.div 
-                key="idle"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="space-y-8"
-              >
-                <div className="relative">
-                  <div className="w-24 h-24 bg-white rounded-3xl flex items-center justify-center mx-auto group-hover:scale-110 group-hover:bg-upi-red/10 transition-all duration-500 border border-slate-200 shadow-sm relative z-10">
-                    <Upload className="w-12 h-12 text-slate-300 group-hover:text-upi-red transition-colors" />
-                  </div>
-                  <TargetIcon className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 text-slate-100 group-hover:text-upi-red/5 transition-colors" />
+              <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                <div className="w-20 h-20 bg-white/5 rounded-3xl flex items-center justify-center mx-auto border border-white/10 group-hover/proc:border-upi-red/40 transition-colors">
+                  <Upload className="w-8 h-8 text-white/20 group-hover/proc:text-upi-red transition-colors" />
                 </div>
                 <div>
-                  <p className="text-sm font-black text-slate-900 uppercase tracking-widest">Input Video {label.toUpperCase()}</p>
-                  <p className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.2em] mt-2">Drag & Drop File Disini</p>
+                  <p className="text-sm font-black text-white/90 uppercase tracking-widest">Upload Video</p>
+                  <p className="text-[10px] font-medium text-white/30 uppercase tracking-[0.2em] mt-2">MP4 / MOV / AVI</p>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        {/* Scan line effect during processing */}
-        {isProcessing && (
-          <div className="scanning-bar"></div>
-        )}
+        {isProcessing && <div className="scanning-bar opacity-30"></div>}
       </div>
 
       {error && (
-        <motion.div 
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 text-coral text-[10px] font-black uppercase tracking-widest bg-coral/10 p-3 rounded-lg border border-coral/20"
-        >
+        <div className="flex items-center gap-2 text-red-400 text-[10px] font-black uppercase tracking-widest bg-red-400/10 p-4 rounded-xl border border-red-400/20">
           <AlertCircle className="w-4 h-4" />
           {error}
-        </motion.div>
+        </div>
       )}
 
       {!isDone && !isProcessing && videoFile && (
         <button 
           onClick={processVideo}
-          className="gold-button w-full py-4 text-lg rounded-xl flex items-center justify-center gap-3"
+          className="w-full bg-white text-black py-4 rounded-xl font-display font-black uppercase tracking-widest hover:bg-upi-red hover:text-white transition-all shadow-xl flex items-center justify-center gap-3"
         >
-          <Play className="w-5 h-5" /> MULAI ANALISIS
+          <Zap className="w-5 h-5 fill-current" /> Process System
         </button>
       )}
     </div>

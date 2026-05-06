@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { motion } from 'motion/react';
-import { Activity, ChevronRight, BarChart3, Info, BookOpen, Target, Lightbulb } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Activity, ChevronRight, BarChart3, Info, BookOpen, Target, Lightbulb, Zap, AlertCircle } from 'lucide-react';
 
 interface ResultsDisplayProps {
   praResults: { metrics: any, timeSeries: any[] } | null;
@@ -14,18 +14,18 @@ const MethodologySection = () => (
     initial={{ opacity: 0, y: 30 }}
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true }}
-    className="glass-card p-8 relative overflow-hidden"
+    className="premium-card p-8 bg-black/40 border-white/5 relative overflow-hidden"
   >
     <div className="absolute top-0 right-0 w-64 h-64 bg-upi-red/5 rounded-full translate-x-1/2 -translate-y-1/2"></div>
-    <h3 className="text-3xl font-display font-black tracking-tight mb-8 flex items-center gap-4 text-slate-900 uppercase title-glitch">
-      <BookOpen className="w-8 h-8 text-upi-red" />
-      Metodologi Analisis
+    <h3 className="text-2xl font-display font-black tracking-tight mb-8 flex items-center gap-4 text-white uppercase">
+      <BookOpen className="w-6 h-6 text-upi-red" />
+      Research Methodology
     </h3>
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 relative z-10">
       {[
-        { num: "01", title: "Pose Estimation", desc: "MediaPipe Pose mendeteksi 33 titik koordinat tubuh secara real-time." },
-        { num: "02", title: "Trigonometri", desc: "Kalkulasi sudut sendi menggunakan rumus Law of Cosines presisi tinggi." },
-        { num: "03", title: "Kinematika", desc: "Analisis kecepatan angular dan akselerasi antar frame video." }
+        { num: "01", title: "Pose Estimation", desc: "MediaPipe Pose detects 33 body landmarks in real-time." },
+        { num: "02", title: "Trigonometry", desc: "Joint angle calculations using high-precision Law of Cosines." },
+        { num: "03", title: "Kinematics", desc: "Angular velocity and acceleration analysis between frames." }
       ].map((step, i) => (
         <motion.div 
           key={i} 
@@ -35,11 +35,11 @@ const MethodologySection = () => (
           transition={{ delay: i * 0.1 }}
           className="space-y-4"
         >
-          <div className="w-12 h-12 bg-upi-red rounded-xl flex items-center justify-center font-display text-2xl text-white shadow-lg shadow-upi-red/20">
+          <div className="w-10 h-10 bg-upi-red/20 border border-upi-red/30 rounded-xl flex items-center justify-center font-display text-xl text-upi-red shadow-lg">
             {step.num}
           </div>
-          <h4 className="font-display text-xl text-slate-900 uppercase tracking-tight">{step.title}</h4>
-          <p className="text-sm text-slate-500 leading-relaxed">{step.desc}</p>
+          <h4 className="font-display text-lg text-white/90 uppercase tracking-tight">{step.title}</h4>
+          <p className="text-sm text-white/40 leading-relaxed">{step.desc}</p>
         </motion.div>
       ))}
     </div>
@@ -47,27 +47,19 @@ const MethodologySection = () => (
 );
 
 const calculateSkeletonPoints = (kneeAngle: number, hipAngle: number = 160) => {
-  // Base points
   const hip = { x: 180, y: 100 };
   const thighLen = 60;
   const shinLen = 65;
-  
-  // Thigh angle (relative to vertical/torso)
-  // We'll use hipAngle to tilt the thigh
   const thighRad = (hipAngle - 90) * (Math.PI / 180);
   const knee = {
     x: hip.x + thighLen * Math.cos(thighRad),
     y: hip.y + thighLen * Math.sin(thighRad)
   };
-  
-  // Shin angle (relative to thigh)
-  // kneeAngle is the internal angle between thigh and shin
   const shinRad = thighRad + (180 - kneeAngle) * (Math.PI / 180);
   const ankle = {
     x: knee.x + shinLen * Math.cos(shinRad),
     y: knee.y + shinLen * Math.sin(shinRad)
   };
-  
   return { hip, knee, ankle };
 };
 
@@ -76,82 +68,42 @@ const FrameView = ({ frame, label, title }: { frame: any, label: string, title: 
   const { hip, knee, ankle } = calculateSkeletonPoints(frame.kneeAngle, frame.hipAngle);
   
   return (
-    <div className="glass-card p-6 overflow-hidden relative group">
-      <div className="absolute top-4 left-4 z-20">
-        <span className={`px-3 py-1 rounded-full text-[10px] font-black shadow-xl backdrop-blur-md border ${label === 'pra' ? 'bg-blue-600/20 text-blue-400 border-blue-500/30' : 'bg-upi-gold/20 text-upi-gold border-upi-gold/30'}`}>
+    <div className="premium-card p-4 overflow-hidden relative group bg-black/40 border-white/5">
+      <div className="absolute top-2 left-2 z-20">
+        <span className={`px-2 py-0.5 rounded-full text-[8px] font-black backdrop-blur-md border ${label === 'pra' ? 'bg-blue-600/20 text-blue-400 border-blue-500/30' : 'bg-upi-red/20 text-upi-red border-upi-red/30'}`}>
           {title} • {label.toUpperCase()}
         </span>
       </div>
-      <div className="relative aspect-video bg-slate-950 rounded-2xl border border-slate-200 flex items-center justify-center overflow-hidden">
-        {/* Actual Frame Image */}
+      <div className="relative aspect-video bg-black rounded-xl border border-white/10 flex items-center justify-center overflow-hidden">
         {frame.frame && (
           <img 
             src={frame.frame} 
             alt="Analysis Frame" 
-            className="absolute inset-0 w-full h-full object-cover opacity-60"
+            className="absolute inset-0 w-full h-full object-cover opacity-40"
             referrerPolicy="no-referrer"
           />
         )}
-        
-        {/* HUD Elements */}
-        <div className="absolute inset-0 pointer-events-none z-30">
-          {/* Animated Reticle */}
-          <motion.div 
-            animate={{ 
-              scale: [1, 1.1, 1],
-              opacity: [0.3, 0.6, 0.3]
-            }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 border border-upi-red/30 rounded-full"
-          >
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-px h-4 bg-upi-red"></div>
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-px h-4 bg-upi-red"></div>
-            <div className="absolute left-0 top-1/2 -translate-y-1/2 h-px w-4 bg-upi-red"></div>
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 h-px w-4 bg-upi-red"></div>
-          </motion.div>
-
-          {/* Corner HUD */}
-          <div className="absolute top-4 left-4 w-4 h-4 border-t-2 border-l-2 border-upi-red"></div>
-          <div className="absolute top-4 right-4 w-4 h-4 border-t-2 border-r-2 border-upi-red"></div>
-          <div className="absolute bottom-4 left-4 w-4 h-4 border-b-2 border-l-2 border-upi-red"></div>
-          <div className="absolute bottom-4 right-4 w-4 h-4 border-b-2 border-r-2 border-upi-red"></div>
+        <div className="absolute inset-0 pointer-events-none z-30 opacity-30">
+          <div className="absolute top-2 left-2 w-3 h-3 border-t border-l border-white/50"></div>
+          <div className="absolute top-2 right-2 w-3 h-3 border-t border-r border-white/50"></div>
+          <div className="absolute bottom-2 left-2 w-3 h-3 border-b border-l border-white/50"></div>
+          <div className="absolute bottom-2 right-2 w-3 h-3 border-b border-r border-white/50"></div>
         </div>
-
-        <div className="absolute inset-0 opacity-10 pointer-events-none">
-          <div className="absolute top-0 left-0 w-full h-full" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
-        </div>
-        
         <svg viewBox="0 0 400 225" className="w-full h-full relative z-10">
-          <g stroke={label === 'pra' ? '#3b82f6' : '#FFD700'} strokeWidth="4" strokeLinecap="round" opacity="0.8">
+          <g stroke={label === 'pra' ? '#3b82f6' : '#990000'} strokeWidth="4" strokeLinecap="round" opacity="0.8">
             <line x1={hip.x} y1={hip.y} x2={knee.x} y2={knee.y} />
             <line x1={knee.x} y1={knee.y} x2={ankle.x} y2={ankle.y} />
           </g>
-          
-          <g fill="white" stroke="black" strokeWidth="1.5">
-            <circle cx={hip.x} cy={hip.y} r="6" fill={label === 'pra' ? '#3b82f6' : '#FFD700'} className="animate-pulse" />
-            <circle cx={knee.x} cy={knee.y} r="6" fill={label === 'pra' ? '#3b82f6' : '#FFD700'} />
-            <circle cx={ankle.x} cy={ankle.y} r="6" fill={label === 'pra' ? '#3b82f6' : '#FFD700'} />
-          </g>
-
-          <g transform={`translate(${knee.x}, ${knee.y - 20})`}>
-            <rect x="-25" y="-15" width="50" height="20" rx="4" fill="rgba(0,0,0,0.8)" />
-            <text textAnchor="middle" fill="white" className="text-[10px] font-black">{frame.kneeAngle.toFixed(1)}°</text>
+          <g fill="white" stroke="black" strokeWidth="1">
+            <circle cx={hip.x} cy={hip.y} r="4" fill={label === 'pra' ? '#3b82f6' : '#990000'} />
+            <circle cx={knee.x} cy={knee.y} r="4" fill={label === 'pra' ? '#3b82f6' : '#990000'} />
+            <circle cx={ankle.x} cy={ankle.y} r="4" fill={label === 'pra' ? '#3b82f6' : '#990000'} />
           </g>
         </svg>
-
-        {/* Scan line effect */}
-        <motion.div 
-          animate={{ top: ['-10%', '110%'] }}
-          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-          className="absolute left-0 w-full h-px bg-white/20 shadow-[0_0_10px_rgba(255,255,255,0.3)] z-20"
-        />
       </div>
-      <div className="mt-4 flex justify-between items-center px-2">
-        <div className="flex items-center gap-2">
-          <div className="w-1.5 h-1.5 bg-upi-red rounded-full"></div>
-          <p className="text-xs font-display text-slate-900">{frame.kneeAngle.toFixed(1)}°</p>
-        </div>
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">T+{(frame.time).toFixed(2)}s</p>
+      <div className="mt-3 flex justify-between items-center px-1">
+        <p className="text-[10px] font-display text-white/60">{frame.kneeAngle.toFixed(1)}°</p>
+        <p className="text-[8px] font-mono text-white/30 uppercase">T+{(frame.time).toFixed(2)}s</p>
       </div>
     </div>
   );
@@ -159,99 +111,39 @@ const FrameView = ({ frame, label, title }: { frame: any, label: string, title: 
 
 const FrameSequence = ({ results, label }: { results: any, label: string }) => {
   if (!results || !results.timeSeries) return null;
-
   return (
-    <div className="glass-card p-8 relative overflow-hidden">
+    <div className="premium-card p-8 bg-black/40 border-white/5 relative overflow-hidden">
       <div className="flex items-center justify-between mb-8">
-        <h4 className="text-3xl font-display font-black tracking-tight flex items-center gap-4 text-slate-900 uppercase title-glitch">
-          <div className={`w-4 h-4 rounded-full ${label === 'pra' ? 'bg-blue-600' : 'bg-upi-red'} animate-pulse shadow-[0_0_15px_rgba(153,0,0,0.2)]`}></div>
-          Sekuens Frame: {label.toUpperCase()}
+        <h4 className="text-xl font-display font-black flex items-center gap-4 text-white uppercase">
+          <div className={`w-3 h-3 rounded-full ${label === 'pra' ? 'bg-blue-600' : 'bg-upi-red'} animate-pulse`}></div>
+          Frame Sequence: {label.toUpperCase()}
         </h4>
-        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-50 px-4 py-2 rounded-xl border border-slate-200">
-          {results.timeSeries.length} Frames Analyzed
+        <div className="text-[8px] font-black text-white/40 uppercase tracking-widest bg-white/5 px-4 py-2 rounded-xl border border-white/10">
+          {results.timeSeries.length} DATAPOINTS
         </div>
       </div>
-      
-      <div className="relative">
-        <div className="flex overflow-x-auto gap-6 pb-6 scrollbar-hide relative z-10">
-          {results.timeSeries.map((frame: any, i: number) => {
-            const { hip, knee, ankle } = calculateSkeletonPoints(frame.kneeAngle, frame.hipAngle);
-            return (
-              <div key={i} className="flex-shrink-0 w-48 space-y-4 group">
-                <div className="aspect-video bg-slate-950 rounded-2xl border border-slate-200 relative overflow-hidden shadow-2xl group-hover:border-upi-red/50 transition-all duration-500">
-                  {/* Actual Frame Image */}
-                  {frame.frame && (
-                    <img 
-                      src={frame.frame} 
-                      alt={`Frame ${i}`} 
-                      className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-80 transition-opacity"
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-
-                  {/* HUD Elements */}
-                  <div className="absolute inset-0 pointer-events-none z-30">
-                    <motion.div 
-                      animate={{ opacity: [0.2, 0.5, 0.2] }}
-                      transition={{ duration: 1.5, repeat: Infinity }}
-                      className="absolute inset-4 border border-upi-red/20 rounded-lg"
-                    />
-                    <div className="absolute top-2 left-2 w-3 h-3 border-t-2 border-l-2 border-upi-red"></div>
-                    <div className="absolute bottom-2 right-2 w-3 h-3 border-b-2 border-r-2 border-upi-red"></div>
-                  </div>
-
-                  <div className="absolute inset-0 pointer-events-none opacity-20">
-                    <div className="absolute top-2 left-2 w-3 h-3 border-t border-l border-white"></div>
-                    <div className="absolute bottom-2 right-2 w-3 h-3 border-b border-r border-white"></div>
-                  </div>
-
-                  <svg viewBox="0 0 400 225" className="w-full h-full relative z-10">
-                    <g opacity="0.6">
-                      <circle cx={knee.x} cy={knee.y} r="6" fill={label === 'pra' ? '#3b82f6' : '#FFD700'} className="animate-pulse" />
-                      <circle cx={knee.x} cy={knee.y} r="12" fill="none" stroke={label === 'pra' ? '#3b82f6' : '#FFD700'} strokeWidth="1" opacity="0.3" />
-                    </g>
-                    
-                    <line x1={knee.x} y1={knee.y} x2={knee.x} y2={knee.y - 20} stroke="white" strokeWidth="1" opacity="0.2" />
-                    <line x1={knee.x} y1={knee.y} x2={knee.x + 20} y2={knee.y} stroke="white" strokeWidth="1" opacity="0.2" />
-                  </svg>
-                  
-                  <div className="absolute top-3 right-3 bg-upi-red/90 backdrop-blur-md text-white text-[10px] font-black px-3 py-1 rounded-lg shadow-xl">
-                    {frame.kneeAngle.toFixed(0)}°
-                  </div>
-                </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">T+{(i/30).toFixed(2)}s</p>
-                  <motion.div 
-                    initial={{ scaleX: 0 }}
-                    whileHover={{ scaleX: 1 }}
-                    className="h-0.5 w-8 bg-upi-red mx-auto mt-2 rounded-full"
-                  />
-                </div>
+      <div className="flex overflow-x-auto gap-4 pb-4 scrollbar-hide">
+        {results.timeSeries.map((frame: any, i: number) => (
+          <div key={i} className="flex-shrink-0 w-32 space-y-2">
+            <div className="aspect-video bg-black rounded-lg border border-white/5 relative overflow-hidden">
+              {frame.frame && <img src={frame.frame} className="absolute inset-0 w-full h-full object-cover opacity-50" referrerPolicy="no-referrer" />}
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-[8px] font-black text-white/80 bg-black/50 px-1 rounded">{frame.kneeAngle.toFixed(0)}°</span>
               </div>
-            );
-          })}
-        </div>
+            </div>
+            <p className="text-[8px] font-mono text-white/20 text-center uppercase">T+{(frame.time).toFixed(2)}s</p>
+          </div>
+        ))}
       </div>
     </div>
   );
 };
 
 export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ praResults, pascaResults, athleteName }) => {
-  const [activeFrame, setActiveFrame] = useState(0);
-
-  // Floating particles effect
-  const particles = Array.from({ length: 15 }).map((_, i) => ({
-    id: i,
-    size: Math.random() * 4 + 2,
-    x: Math.random() * 100,
-    y: Math.random() * 100,
-    duration: Math.random() * 20 + 10,
-    delay: Math.random() * 5
-  }));
+  if (!praResults || !pascaResults) return null;
 
   const getPhaseFrames = (results: any) => {
     if (!results || !results.timeSeries || results.timeSeries.length === 0) return null;
-    
     let impactIdx = 0;
     let maxKnee = 0;
     results.timeSeries.forEach((f: any, i: number) => {
@@ -260,7 +152,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ praResults, pasc
         impactIdx = i;
       }
     });
-    
     return {
       kuda: results.timeSeries[0],
       ancang: results.timeSeries[Math.floor(impactIdx / 2)],
@@ -271,553 +162,199 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ praResults, pasc
   const praPhases = getPhaseFrames(praResults);
   const pascaPhases = getPhaseFrames(pascaResults);
 
-  // --- FATIGUE CLASSIFICATION LOGIC ---
   const calculateFatigue = () => {
-    if (!praResults || !pascaResults) return { level: 'N/A', color: 'bg-slate-400', score: 0 };
-    
     const speedDrop = ((praResults.metrics.max_speed_ms - pascaResults.metrics.max_speed_ms) / praResults.metrics.max_speed_ms) * 100;
-    const timeIncrease = ((pascaResults.metrics.execution_time - praResults.metrics.execution_time) / praResults.metrics.execution_time) * 100;
-    
-    // Fatigue Score (0-100)
+    const timeIncrease = ((pascaResults.metrics.execution_time - praResults.metrics.execution_time) / (praResults.metrics.execution_time || 1)) * 100;
     const score = Math.max(0, Math.min(100, (speedDrop * 2) + (timeIncrease * 1.5)));
     
-    if (score > 40) return { level: 'LELAH BERAT', color: 'bg-coral', score, desc: 'Penurunan performa signifikan (>40%). Risiko cedera tinggi.' };
-    if (score > 15) return { level: 'LELAH RINGAN', color: 'bg-upi-gold', score, desc: 'Penurunan performa moderat (15-40%). Perlu pemulihan aktif.' };
-    return { level: 'TIDAK LELAH', color: 'bg-grass', score, desc: 'Performa stabil (<15%). Kondisi fisik optimal.' };
+    if (score > 40) return { level: 'HEAVY FATIGUE', color: 'bg-red-600', score, risk: 'EXTREME' };
+    if (score > 15) return { level: 'MILD FATIGUE', color: 'bg-upi-gold', score, risk: 'MODERATE' };
+    return { level: 'OPTIMAL CONDITION', color: 'bg-green-500', score, risk: 'LOW' };
   };
 
   const fatigue = calculateFatigue();
 
-  // Combine data for comparison chart
   const combinedData: any[] = [];
-  const maxLen = Math.max(praResults?.timeSeries.length || 0, pascaResults?.timeSeries.length || 0);
-  
+  const maxLen = Math.max(praResults.timeSeries.length, pascaResults.timeSeries.length);
   for (let i = 0; i < maxLen; i++) {
-    const pra = praResults?.timeSeries[i];
-    const pasca = pascaResults?.timeSeries[i];
     combinedData.push({
       index: i,
-      praKnee: pra?.kneeAngle || null,
-      pascaKnee: pasca?.kneeAngle || null,
-      praHip: pra?.hipAngle || null,
-      pascaHip: pasca?.hipAngle || null,
+      praKnee: praResults.timeSeries[i]?.kneeAngle || null,
+      pascaKnee: pascaResults.timeSeries[i]?.kneeAngle || null,
     });
   }
 
   const MetricCard = ({ title, pra, pasca, unit = "°", inverse = false }: { title: string, pra: number, pasca: number, unit?: string, inverse?: boolean }) => {
     const diff = pasca - pra;
-    const percent = (diff / (pra || 1)) * 100;
+    const percent = ((pasca - pra) / (pra || 1)) * 100;
     const isBetter = inverse ? diff < 0 : diff > 0;
-    
     return (
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        whileInView={{ opacity: 1, scale: 1 }}
-        viewport={{ once: true }}
-        whileHover={{ y: -5, scale: 1.02 }}
-        className="premium-card p-8 group relative overflow-hidden"
-      >
-        {/* HUD Corners */}
-        <div className="hud-corner top-0 left-0 border-t-2 border-l-2"></div>
-        <div className="hud-corner top-0 right-0 border-t-2 border-r-2"></div>
-        <div className="hud-corner bottom-0 left-0 border-b-2 border-l-2"></div>
-        <div className="hud-corner bottom-0 right-0 border-b-2 border-r-2"></div>
-
-        {/* Animated Background for Metric Card */}
-        <motion.div 
-          animate={{ 
-            x: ['-100%', '100%'],
-          }}
-          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-          className="absolute top-0 left-0 w-1/2 h-full bg-gradient-to-r from-transparent via-upi-red/5 to-transparent skew-x-12 pointer-events-none"
-        />
-
-        <div className="absolute top-0 right-0 w-32 h-32 bg-slate-50 rounded-full translate-x-1/2 -translate-y-1/2 group-hover:bg-upi-red/5 transition-colors"></div>
-        
-        <div className="relative z-10">
-          {/* Micro Coordinate Labels */}
-          <div className="absolute -top-2 -left-2 text-[6px] font-mono text-slate-300">X: {Math.floor(Math.random()*1000)} Y: {Math.floor(Math.random()*1000)}</div>
-          
-          <div className="flex items-center justify-between mb-6">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em]">{title}</p>
-            <div className={`px-3 py-1 rounded-full text-[10px] font-black ${isBetter ? 'bg-grass/10 text-grass border border-grass/20' : 'bg-coral/10 text-coral border border-coral/20'}`}>
+      <div className="premium-card p-6 bg-black/40 border-white/5 relative overflow-hidden group">
+        <div className="relative z-10 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">{title}</span>
+            <div className={`text-[10px] font-black px-2 py-0.5 rounded-full ${isBetter ? 'text-green-400 bg-green-400/10' : 'text-red-400 bg-red-400/10'}`}>
               {percent > 0 ? '+' : ''}{percent.toFixed(1)}%
             </div>
           </div>
-          <div className="flex justify-between items-end">
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-1.5 h-8 bg-blue-500 rounded-full shadow-[0_0_10px_rgba(59,130,246,0.2)]"></div>
-                <div>
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Baseline (Pra)</p>
-                  <p className="text-2xl font-display text-slate-900 leading-none">{pra.toFixed(pra < 10 ? 2 : 1)}{unit}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="w-1.5 h-8 bg-upi-red rounded-full shadow-[0_0_10px_rgba(153,0,0,0.2)]"></div>
-                <div>
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Fatigued (Pasca)</p>
-                  <p className="text-2xl font-display text-slate-900 leading-none">{pasca.toFixed(pasca < 10 ? 2 : 1)}{unit}</p>
-                </div>
-              </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-[8px] font-mono text-white/20 uppercase tracking-widest">Baseline</p>
+              <p className="text-2xl font-display">{pra.toFixed(1)}{unit}</p>
             </div>
-            <div className="text-right">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">DELTA</p>
-              <div className={`text-5xl font-display ${isBetter ? 'text-grass' : 'text-coral'} drop-shadow-sm`}>
-                {diff > 0 ? '+' : ''}{diff.toFixed(Math.abs(diff) < 1 ? 2 : 1)}{unit}
-              </div>
+            <div>
+              <p className="text-[8px] font-mono text-white/20 uppercase tracking-widest">Post-Test</p>
+              <p className="text-2xl font-display text-upi-red">{pasca.toFixed(1)}{unit}</p>
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
     );
   };
 
-  const AnalysisSection = ({ title, icon, children, span = "lg:col-span-3" }: { title: string, icon: React.ReactNode, children: React.ReactNode, span?: string }) => (
-    <motion.div 
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      className="space-y-8 relative"
-    >
-      <div className="flex items-center gap-6 group/section">
-        <div className="relative">
-          <motion.div 
-            whileHover={{ rotate: 360 }}
-            transition={{ duration: 0.5 }}
-            className="w-14 h-14 bg-upi-red rounded-2xl flex items-center justify-center text-white shadow-xl shadow-upi-red/20 relative overflow-hidden z-10"
-          >
-            <motion.div 
-              animate={{ left: ['-100%', '100%'] }}
-              transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-              className="absolute top-0 w-full h-full bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12"
-            />
-            {icon}
-          </motion.div>
-          {/* Decorative HUD Ring for Section Icon */}
-          <div className="absolute inset-0 -m-2 border border-upi-red/20 rounded-2xl hud-ring-cw opacity-0 group-hover/section:opacity-100 transition-opacity"></div>
-        </div>
-        <h3 className="text-4xl font-display font-black tracking-tight text-slate-900 uppercase title-glitch group-hover/section:text-upi-red transition-colors relative">
-          {title}
-          <span className="absolute -top-4 -right-8 text-[8px] font-mono text-upi-red/40 opacity-0 group-hover/section:opacity-100 transition-opacity">SEC_ID: {Math.random().toString(16).substring(2,6).toUpperCase()}</span>
-        </h3>
-        <div className="h-px flex-grow bg-slate-200 relative overflow-hidden">
-          <motion.div 
-            animate={{ left: ['-100%', '100%'] }}
-            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-            className="absolute top-0 w-1/2 h-full bg-gradient-to-r from-transparent via-upi-red/40 to-transparent"
-          />
-        </div>
-      </div>
-      <div className={`grid grid-cols-1 md:grid-cols-2 ${span} gap-8`}>
-        {children}
-      </div>
-    </motion.div>
-  );
-
   return (
-    <div className="space-y-16 relative cyber-grid p-8 rounded-[40px] overflow-hidden">
-      {/* Perspective Grid Background */}
-      <div className="absolute -bottom-1/4 left-0 w-full h-1/2 perspective-grid opacity-20 pointer-events-none z-0"></div>
+    <div className="space-y-12 pb-20">
+      {/* Bio-Analytics Header */}
+      <div className="premium-card bg-black p-12 relative overflow-hidden border-white/10 shadow-[0_0_50px_rgba(153,0,0,0.1)]">
+        <div className="absolute top-0 left-0 w-full h-full cyber-grid opacity-20 pointer-events-none"></div>
+        <div className="relative z-10 flex flex-col md:flex-row gap-12 items-center">
+            <div className="relative">
+                <div className="w-48 h-48 rounded-full border-4 border-white/5 flex items-center justify-center relative bg-black/50 shadow-inner">
+                    <svg className="w-full h-full -rotate-90">
+                        <circle cx="96" cy="96" r="80" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="8" />
+                        <motion.circle 
+                            cx="96" cy="96" r="80" fill="none" 
+                            stroke="#990000" strokeWidth="8" strokeDasharray="502"
+                            initial={{ strokeDashoffset: 502 }}
+                            animate={{ strokeDashoffset: 502 - (502 * fatigue.score / 100) }}
+                            transition={{ duration: 2, ease: "easeOut" }}
+                        />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-6xl font-display font-black tracking-tighter">{fatigue.score.toFixed(0)}<span className="text-xl ml-1">%</span></span>
+                        <span className="text-[8px] font-black text-white/30 uppercase tracking-[0.3em]">Fatigue Score</span>
+                    </div>
+                </div>
+            </div>
 
-      {/* Scanline Overlay */}
-      <div className="scanline-overlay"></div>
-
-      {/* Digital Grain Overlay */}
-      <div className="absolute inset-0 digital-grain pointer-events-none z-50"></div>
-
-      {/* Data Stream Effect */}
-      <div className="absolute top-0 right-10 h-full w-20 overflow-hidden opacity-5 pointer-events-none z-0 flex flex-col gap-4">
-        {Array.from({ length: 20 }).map((_, i) => (
-          <motion.div
-            key={i}
-            animate={{ y: [-100, 500] }}
-            transition={{ duration: Math.random() * 10 + 5, repeat: Infinity, ease: "linear" }}
-            className="text-[8px] font-mono text-upi-red whitespace-nowrap"
-          >
-            {Math.random().toString(16).substring(2, 15).toUpperCase()}
-          </motion.div>
-        ))}
+            <div className="flex-grow space-y-4">
+                <div className="flex items-center gap-3">
+                    <span className="px-4 py-1 rounded-full bg-upi-red/20 border border-upi-red/40 text-upi-red text-[10px] font-black uppercase tracking-widest shadow-[0_0_15px_rgba(153,0,0,0.2)]">
+                        System Assessment
+                    </span>
+                    <span className="px-4 py-1 rounded-full bg-white/5 border border-white/10 text-white/40 text-[10px] font-mono">
+                        UID: #{Math.random().toString(36).substr(2,6).toUpperCase()}
+                    </span>
+                </div>
+                <h2 className="text-6xl font-display font-black tracking-tighter uppercase leading-none">
+                    Status: <span className="text-upi-red">{fatigue.level}</span>
+                </h2>
+                <div className="flex gap-8 pt-4">
+                    <div>
+                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Injury Risk</p>
+                        <p className={`text-2xl font-display ${fatigue.risk === 'EXTREME' ? 'text-red-500' : 'text-green-400'}`}>{fatigue.risk}</p>
+                    </div>
+                    <div className="w-px h-10 bg-white/10"></div>
+                    <div>
+                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Stability Rate</p>
+                        <p className="text-2xl font-display">{(100 - (pascaResults.metrics.trunk_variability * 4)).toFixed(1)}%</p>
+                    </div>
+                    <div className="w-px h-10 bg-white/10"></div>
+                    <div>
+                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Impact Velocity</p>
+                        <p className="text-2xl font-display text-upi-red">{pascaResults.metrics.max_speed_ms.toFixed(2)} <span className="text-xs">m/s</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
       </div>
 
-      {/* Global Scanning Effect */}
-      <motion.div 
-        animate={{ top: ['-10%', '110%'] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-        className="absolute left-0 w-full h-px bg-gradient-to-r from-transparent via-upi-red/20 to-transparent z-0 pointer-events-none"
-      />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-8 premium-card p-8 bg-black/40 border-white/5 shadow-2xl">
+            <div className="flex items-center justify-between mb-8">
+                <h3 className="text-2xl font-display font-black flex items-center gap-3 uppercase text-white/90">
+                    <Zap className="w-6 h-6 text-upi-red" />
+                    Kinematic Dynamics
+                </h3>
+                <div className="flex gap-4">
+                    <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-600"></span><span className="text-[10px] font-black text-white/40 uppercase">Baseline</span></div>
+                    <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-upi-red"></span><span className="text-[10px] font-black text-white/40 uppercase">Post-Fatigue</span></div>
+                </div>
+            </div>
+            <div className="h-[400px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={combinedData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis dataKey="index" stroke="rgba(255,255,255,0.2)" fontSize={10} axisLine={false} tickLine={false} />
+                        <YAxis stroke="rgba(255,255,255,0.2)" fontSize={10} axisLine={false} tickLine={false} domain={[0, 180]} />
+                        <Tooltip contentStyle={{ backgroundColor: '#000', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }} itemStyle={{ color: '#fff', fontSize: '12px' }} />
+                        <Line type="step" dataKey="praKnee" stroke="#2563eb" strokeWidth={3} dot={false} name="PRA" />
+                        <Line type="step" dataKey="pascaKnee" stroke="#990000" strokeWidth={3} dot={false} name="PASCA" />
+                    </LineChart>
+                </ResponsiveContainer>
+            </div>
+        </div>
 
-      {/* Floating Particles */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-        {particles.map(p => (
-          <motion.div
-            key={p.id}
-            className="absolute rounded-full bg-upi-red/5"
-            style={{
-              width: p.size,
-              height: p.size,
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-            }}
-            animate={{
-              y: [0, -100, 0],
-              opacity: [0, 0.5, 0],
-              scale: [1, 1.5, 1],
-            }}
-            transition={{
-              duration: p.duration,
-              delay: p.delay,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-          />
-        ))}
+        <div className="lg:col-span-4 premium-card p-8 bg-black/40 border-white/5">
+            <h3 className="text-xl font-display font-black mb-8 flex items-center gap-3 uppercase text-white/90">
+                <Activity className="w-5 h-5 text-upi-red" />
+                Phase Temporal
+            </h3>
+            <div className="space-y-8">
+                {Object.entries(pascaResults.metrics.phases).map(([phase, range]: [string, any], i) => (
+                    <div key={phase} className="space-y-2">
+                        <div className="flex justify-between items-center">
+                            <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">{phase}</span>
+                            <span className="text-[10px] font-mono text-upi-red">{(range[1] - range[0]).toFixed(3)} s</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                            <motion.div 
+                                initial={{ width: 0 }}
+                                whileInView={{ width: '100%' }}
+                                transition={{ duration: 1, delay: i * 0.1 }}
+                                className="h-full bg-upi-red/40"
+                            />
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 relative z-10">
-        <div className="premium-card p-10 bg-white border-slate-200 relative overflow-hidden group">
-          {/* HUD Corners */}
-          <div className="hud-corner top-0 left-0 border-t-2 border-l-2 w-6 h-6"></div>
-          <div className="hud-corner top-0 right-0 border-t-2 border-r-2 w-6 h-6"></div>
-          <div className="hud-corner bottom-0 left-0 border-b-2 border-l-2 w-6 h-6"></div>
-          <div className="hud-corner bottom-0 right-0 border-b-2 border-r-2 w-6 h-6"></div>
+      {/* Metrics Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <MetricCard title="Peak Velocity" pra={praResults.metrics.max_speed_ms} pasca={pascaResults.metrics.max_speed_ms} unit=" m/s" />
+        <MetricCard title="Execution Delay" pra={praResults.metrics.execution_time} pasca={pascaResults.metrics.execution_time} unit=" s" inverse={true} />
+        <MetricCard title="Impact Extension" pra={praResults.metrics.knee_impact} pasca={pascaResults.metrics.knee_impact} unit="°" />
+        <MetricCard title="Trunk Instability" pra={praResults.metrics.trunk_variability} pasca={pascaResults.metrics.trunk_variability} unit="°" inverse={true} />
+      </div>
 
-          {/* Animated Background Gradient for Card */}
-          <motion.div 
-            animate={{ 
-              scale: [1, 1.1, 1],
-              opacity: [0.03, 0.06, 0.03]
-            }}
-            transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
-            className="absolute -top-1/2 -right-1/4 w-full h-full bg-upi-red rounded-full blur-[120px] pointer-events-none"
-          />
-
-          {/* Animated Radar Sweep */}
-          <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-            <motion.div 
-              animate={{ rotate: 360 }}
-              transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200%] h-[200%] bg-[conic-gradient(from_0deg,transparent_0deg,rgba(153,0,0,0.05)_20deg,transparent_40deg)]"
-            />
-          </div>
-
-          <div className="absolute top-0 right-0 w-full h-full opacity-5 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, #000 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
-          
-          <div className="relative z-10 flex flex-col md:flex-row gap-10 items-center">
-              <div className="relative">
-                {/* Rotating HUD Rings */}
-                <div className="absolute inset-0 -m-4 border border-upi-red/10 rounded-full hud-ring-cw"></div>
-                <div className="absolute inset-0 -m-8 border border-dashed border-upi-red/5 rounded-full hud-ring-ccw"></div>
-                
-                <motion.div 
-                  animate={{ 
-                    boxShadow: [
-                      '0 0 0px rgba(153,0,0,0)',
-                      '0 0 30px rgba(153,0,0,0.2)',
-                      '0 0 0px rgba(153,0,0,0)'
-                    ]
-                  }}
-                  transition={{ duration: 2, repeat: Infinity }}
-                  className={`w-40 h-40 rounded-full border-8 border-slate-100 flex items-center justify-center relative`}
-                >
-                  <svg className="w-full h-full -rotate-90">
-                    <circle cx="80" cy="80" r="70" fill="none" stroke="#f1f5f9" strokeWidth="8" />
-                    <motion.circle 
-                      cx="80" cy="80" r="70" fill="none" 
-                      stroke={fatigue.score > 40 ? '#ff4444' : fatigue.score > 15 ? '#FFD700' : '#00C851'} 
-                      strokeWidth="8" 
-                      strokeDasharray="440"
-                      initial={{ strokeDashoffset: 440 }}
-                      animate={{ strokeDashoffset: 440 - (440 * fatigue.score / 100) }}
-                      transition={{ duration: 2, ease: "easeOut" }}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-4xl font-display text-slate-900">{fatigue.score.toFixed(0)}</span>
-                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Fatigue Index</span>
-                  </div>
-                </motion.div>
-              </div>
-              
-              <div className="flex-grow space-y-4 text-center md:text-left">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-flicker">
-                  <div className={`w-2 h-2 rounded-full ${fatigue.color} animate-pulse`}></div>
-                  <span className={`text-xs font-black uppercase tracking-widest ${fatigue.score > 40 ? 'text-coral' : fatigue.score > 15 ? 'text-upi-gold' : 'text-grass'}`}>
-                    {fatigue.level}
-                  </span>
-                  <span className="ml-2 text-[8px] font-mono text-slate-400 opacity-50">LIVE_FEED_STABLE</span>
+      {/* Methodology and Comparison Stills */}
+      <div className="grid grid-cols-1 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-4">
+                <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-white/20 text-center">Baseline Kinematic Stills</h4>
+                <div className="grid grid-cols-3 gap-4">
+                    <FrameView frame={praPhases?.kuda} label="pra" title="Base" />
+                    <FrameView frame={praPhases?.ancang} label="pra" title="Swing" />
+                    <FrameView frame={praPhases?.impact} label="pra" title="Impact" />
                 </div>
-                <h2 className="text-5xl font-display font-black text-slate-900 tracking-tighter leading-none title-glitch">CORE SYSTEM <span className="text-upi-red">ANALYSIS</span></h2>
-                <p className="text-slate-500 font-medium max-w-md">{fatigue.desc}</p>
-                
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
-                  {[
-                    { label: 'Max Speed', value: pascaResults?.metrics.max_speed_ms.toFixed(2), unit: 'm/s' },
-                    { label: 'Exec Time', value: pascaResults?.metrics.execution_time.toFixed(2), unit: 's' },
-                    { label: 'Stability', value: (100 - (pascaResults?.metrics.trunk_variability || 0)).toFixed(1), unit: '%' },
-                    { label: 'Recovery', value: (pascaResults?.metrics.phases.recovery - pascaResults?.metrics.phases.impact).toFixed(2), unit: 's' }
-                  ].map((stat, i) => (
-                    <motion.div 
-                      key={i}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.5 + (i * 0.1) }}
-                      className="p-3 bg-slate-50 rounded-xl border border-slate-100 hover:border-upi-red/20 hover:bg-white transition-all duration-300 group/stat"
-                    >
-                      <p className="text-[8px] font-black text-slate-400 uppercase mb-1 group-hover/stat:text-upi-red transition-colors">{stat.label}</p>
-                      <p className="text-xl font-display text-slate-900">{stat.value}<span className="text-[10px] ml-1">{stat.unit}</span></p>
-                    </motion.div>
-                  ))}
-                </div>
-              </div>
             </div>
-          </div>
-        </div>
-
-      {praResults && pascaResults && (
-        <>
-          <AnalysisSection title="Analisis Sudut Sendi" icon={<Target className="w-5 h-5" />} span="lg:col-span-3">
-            <MetricCard 
-              title="Sudut Impact" 
-              pra={praResults.metrics.knee_impact} 
-              pasca={pascaResults.metrics.knee_impact} 
-              unit="°"
-            />
-            <MetricCard 
-              title="Sudut Ancang-ancang" 
-              pra={praResults.metrics.knee_ancang} 
-              pasca={pascaResults.metrics.knee_ancang} 
-              unit="°"
-            />
-            <MetricCard 
-              title="Sudut Knee Kuda-kuda" 
-              pra={praResults.metrics.knee_kuda} 
-              pasca={pascaResults.metrics.knee_kuda} 
-              unit="°"
-            />
-          </AnalysisSection>
-
-          <AnalysisSection title="Analisis Kecepatan (Velocity)" icon={<Activity className="w-5 h-5" />} span="lg:col-span-3">
-            <MetricCard 
-              title="Avg Velocity Knee" 
-              pra={praResults.metrics.avg_vel_knee} 
-              pasca={pascaResults.metrics.avg_vel_knee} 
-              unit=" m/s"
-            />
-            <MetricCard 
-              title="Avg Velocity Hip" 
-              pra={praResults.metrics.avg_vel_hip} 
-              pasca={pascaResults.metrics.avg_vel_hip} 
-              unit=" m/s"
-            />
-            <MetricCard 
-              title="Velocity Knee (Impact)" 
-              pra={praResults.metrics.impact_vel_knee} 
-              pasca={pascaResults.metrics.impact_vel_knee} 
-              unit=" m/s"
-            />
-          </AnalysisSection>
-
-          <AnalysisSection title="Parameter Kinematika Tambahan" icon={<BarChart3 className="w-5 h-5" />} span="lg:col-span-4">
-            <MetricCard title="Kecepatan Kaki (Max)" pra={praResults.metrics.max_speed_ms} pasca={pascaResults.metrics.max_speed_ms} unit=" m/s" />
-            <MetricCard title="Waktu Eksekusi" pra={praResults.metrics.execution_time} pasca={pascaResults.metrics.execution_time} unit=" s" inverse={true} />
-            <MetricCard title="Variabilitas Trunk" pra={praResults.metrics.trunk_variability} pasca={pascaResults.metrics.trunk_variability} unit="°" inverse={true} />
-            <MetricCard title="Hip Abduction Dominan" pra={praResults.metrics.hip_abd_dom} pasca={pascaResults.metrics.hip_abd_dom} unit="°" />
-          </AnalysisSection>
-
-          {/* Insight & Rekomendasi Section */}
-          <motion.div 
-            initial={{ opacity: 0, y: 50 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="premium-card p-10 bg-white border-slate-200 relative overflow-hidden group"
-          >
-            {/* HUD Corners */}
-            <div className="hud-corner top-0 left-0 border-t-2 border-l-2 w-6 h-6"></div>
-            <div className="hud-corner top-0 right-0 border-t-2 border-r-2 w-6 h-6"></div>
-            <div className="hud-corner bottom-0 left-0 border-b-2 border-l-2 w-6 h-6"></div>
-            <div className="hud-corner bottom-0 right-0 border-b-2 border-r-2 w-6 h-6"></div>
-
-            {/* Decorative background */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-upi-red/5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl"></div>
-            
-            <div className="relative z-10">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
-                <div className="flex items-center gap-5">
-                  <div className="w-16 h-16 bg-upi-red rounded-2xl flex items-center justify-center text-white shadow-[0_0_20px_rgba(153,0,0,0.2)] rotate-3 group-hover:rotate-0 transition-transform duration-500">
-                    <Lightbulb className="w-8 h-8" />
-                  </div>
-                  <div>
-                    <h3 className="text-4xl font-display font-black tracking-tighter text-slate-900 uppercase title-glitch">
-                      INSIGHT & <span className="text-upi-red">REKOMENDASI</span>
-                    </h3>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mt-1">Hasil Analisis Biomekanika Komprehensif</p>
-                  </div>
+            <div className="space-y-4">
+                <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-upi-red/40 text-center">Post-Fatigue Kinematic Stills</h4>
+                <div className="grid grid-cols-3 gap-4">
+                    <FrameView frame={pascaPhases?.kuda} label="pasca" title="Base" />
+                    <FrameView frame={pascaPhases?.ancang} label="pasca" title="Swing" />
+                    <FrameView frame={pascaPhases?.impact} label="pasca" title="Impact" />
                 </div>
-                <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-full border border-slate-200">
-                  <div className="w-2 h-2 bg-upi-red rounded-full animate-pulse"></div>
-                  <span className="text-[10px] font-black text-upi-red uppercase tracking-widest">AI Generated Insight</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                {/* Insights Column */}
-                <div className="space-y-6">
-                  <h4 className="text-xl font-display text-upi-red flex items-center gap-3">
-                    <div className="w-1 h-6 bg-upi-red"></div>
-                    KINEMATIC INSIGHTS
-                  </h4>
-                  <div className="space-y-4">
-                    {pascaResults.metrics.impact_vel_knee < praResults.metrics.impact_vel_knee ? (
-                      <div className="p-6 bg-slate-50 border border-slate-100 rounded-2xl hover:bg-slate-100 transition-colors group/item">
-                        <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 bg-coral/10 text-coral rounded-xl flex items-center justify-center flex-shrink-0 border border-coral/20">
-                            <Activity className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900 text-lg">Penurunan Power Impact</p>
-                            <p className="text-sm text-slate-500 mt-2 leading-relaxed">Kecepatan lutut saat impact menurun sebesar <span className="text-coral font-black">{(praResults.metrics.impact_vel_knee - pascaResults.metrics.impact_vel_knee).toFixed(2)} m/s</span> pada kondisi pasca-kelelahan. Ini mengindikasikan penurunan efisiensi transfer energi.</p>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-6 bg-slate-50 border border-slate-100 rounded-2xl hover:bg-slate-100 transition-colors group/item">
-                        <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 bg-grass/10 text-grass rounded-xl flex items-center justify-center flex-shrink-0 border border-grass/20">
-                            <Activity className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900 text-lg">Konsistensi Power Terjaga</p>
-                            <p className="text-sm text-slate-500 mt-2 leading-relaxed">Luar biasa! Kecepatan impact Anda tetap stabil bahkan setelah kelelahan. Ini menunjukkan tingkat kebugaran anaerobik yang sangat baik.</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {pascaResults.metrics.knee_kuda > praResults.metrics.knee_kuda && (
-                      <div className="p-6 bg-slate-50 border border-slate-100 rounded-2xl hover:bg-slate-100 transition-colors group/item">
-                        <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 bg-upi-red/10 text-upi-red rounded-xl flex items-center justify-center flex-shrink-0 border border-upi-red/20">
-                            <Target className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900 text-lg">Instabilitas Kuda-Kuda</p>
-                            <p className="text-sm text-slate-500 mt-2 leading-relaxed">Sudut lutut kuda-kuda meningkat <span className="text-upi-red font-black">{(pascaResults.metrics.knee_kuda - praResults.metrics.knee_kuda).toFixed(1)}°</span>. Kuda-kuda yang lebih tinggi mengurangi stabilitas basis pendukung saat melakukan tendangan.</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="p-6 bg-slate-50 border border-slate-100 rounded-2xl hover:bg-slate-100 transition-colors group/item">
-                      <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 bg-blue-500/10 text-blue-600 rounded-xl flex items-center justify-center flex-shrink-0 border border-blue-500/20">
-                          <Activity className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-900 text-lg">Fleksibilitas Panggul</p>
-                          <p className="text-sm text-slate-500 mt-2 leading-relaxed">Hip Abduction dominan berada pada <span className="text-blue-600 font-black">{pascaResults.metrics.hip_abd_dom.toFixed(1)}°</span>. Rentang gerak ini krusial untuk mencapai target tendangan yang lebih tinggi.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Recommendations Column */}
-                <div className="space-y-6">
-                  <h4 className="text-xl font-display text-upi-red flex items-center gap-3">
-                    <div className="w-1 h-6 bg-upi-red"></div>
-                    STRATEGIC RECOMMENDATIONS
-                  </h4>
-                  <div className="grid grid-cols-1 gap-4">
-                    <div className="p-6 bg-upi-red/5 border border-upi-red/10 rounded-2xl relative overflow-hidden">
-                      <div className="absolute -right-4 -bottom-4 opacity-5">
-                        <Activity className="w-24 h-24 text-upi-red" />
-                      </div>
-                      <p className="text-[10px] font-black text-upi-red uppercase tracking-widest mb-2">Latihan Fisik</p>
-                      <p className="text-slate-700 font-medium leading-relaxed">Fokus pada <span className="text-upi-red font-bold">Plyometric Training</span> untuk meningkatkan daya ledak (explosive power) dan menjaga kecepatan impact saat kondisi lelah.</p>
-                    </div>
-                    
-                    <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl relative overflow-hidden">
-                      <div className="absolute -right-4 -bottom-4 opacity-5">
-                        <Target className="w-24 h-24 text-upi-red" />
-                      </div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Teknik & Stabilitas</p>
-                      <p className="text-slate-700 font-medium leading-relaxed">Perkuat otot <span className="text-upi-red font-bold">Quadriceps & Core</span> untuk mempertahankan kuda-kuda tetap rendah dan stabil sepanjang pertandingan.</p>
-                    </div>
-
-                    <div className="p-6 bg-blue-50 border border-blue-100 rounded-2xl relative overflow-hidden">
-                      <div className="absolute -right-4 -bottom-4 opacity-5">
-                        <BookOpen className="w-24 h-24 text-blue-600" />
-                      </div>
-                      <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-2">Pemulihan</p>
-                      <p className="text-slate-700 font-medium leading-relaxed">Lakukan <span className="text-blue-600 font-bold">Dynamic Stretching</span> rutin pada area adductor panggul untuk memaksimalkan jangkauan tendangan Sabit.</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
-          </motion.div>
-        </>
-      )}
-
-      {/* Comparison Chart */}
-      <motion.div 
-        initial={{ opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="premium-card p-8"
-      >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <h3 className="text-3xl font-display font-black tracking-tight text-upi-red flex items-center gap-4 title-glitch">
-            <div className="w-12 h-12 bg-upi-red rounded-xl flex items-center justify-center text-white shadow-lg"><BarChart3 className="w-6 h-6" /></div>
-            GRAFIK PERBANDINGAN SUDUT LUTUT
-          </h3>
-          <div className="flex gap-6">
-            <div className="flex items-center gap-3">
-              <span className="w-4 h-4 rounded-full bg-blue-600"></span>
-              <span className="text-sm font-bold text-slate-600">Pra</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="w-4 h-4 rounded-full bg-upi-red"></span>
-              <span className="text-sm font-bold text-slate-600">Pasca</span>
-            </div>
-          </div>
         </div>
-        <div className="h-[400px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={combinedData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#00000010" vertical={false} />
-              <XAxis dataKey="index" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} domain={[0, 180]} />
-              <Tooltip 
-                contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', color: '#000' }}
-                itemStyle={{ fontWeight: 'bold', color: '#990000' }}
-              />
-              <Line name="Pra" type="monotone" dataKey="praKnee" stroke="#2563eb" strokeWidth={4} dot={false} />
-              <Line name="Pasca" type="monotone" dataKey="pascaKnee" stroke="#990000" strokeWidth={4} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </motion.div>
-
-      <motion.div 
-        initial={{ opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="space-y-8"
-      >
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-upi-red rounded-xl flex items-center justify-center text-white shadow-lg">
-            <BarChart3 className="w-6 h-6" />
-          </div>
-          <h3 className="text-3xl font-display font-black tracking-tight text-upi-red uppercase title-glitch">Detail Sekuens Frame-by-Frame</h3>
-        </div>
-        <div className="grid grid-cols-1 gap-8">
-          <FrameSequence results={praResults} label="pra" />
-          <FrameSequence results={pascaResults} label="pasca" />
-        </div>
-      </motion.div>
+        
+        <MethodologySection />
+        
+        <FrameSequence results={praResults} label="pra" />
+        <FrameSequence results={pascaResults} label="pasca" />
+      </div>
     </div>
   );
 };
