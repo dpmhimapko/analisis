@@ -1,0 +1,7 @@
+{
+  "name": "Performa Analysis",
+  "description": "Analisis tendangan depan pencak silat (pra vs pasca kelelahan) dengan gaya kartun.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
